@@ -49,7 +49,6 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import ConfidenceGraph, { ScoreRing } from "@/components/ConfidenceGraph";
-import GuestAuthModal from "@/components/GuestAuthModal";
 
 const Webcam = dynamic(() => import("react-webcam").then((m) => m.default) as any, {
   ssr: false,
@@ -118,7 +117,6 @@ export default function ChatGPTInterviewStudio({
   >("friendly");
   const [mockSeriesRound, setMockSeriesRound] = useState<1 | 2 | 3>(1);
   const [isDragActive, setIsDragActive] = useState(false);
-  const [isGuestAuthModalOpen, setIsGuestAuthModalOpen] = useState(false);
   const [isCameraActive, setIsCameraActive] = useState(true);
   const [avatarGender, setAvatarGender] = useState<"female" | "male">("female");
   const [showHistoryDrawer, setShowHistoryDrawer] = useState(false);
@@ -528,11 +526,6 @@ export default function ChatGPTInterviewStudio({
     const {
       data: { session },
     } = await supabase.auth.getSession();
-
-    if (!session?.user) {
-      setIsGuestAuthModalOpen(true);
-      return;
-    }
 
     setStep("interview");
     setIsLoading(true);
@@ -2279,12 +2272,6 @@ export default function ChatGPTInterviewStudio({
           </div>,
           document.body,
         )}
-
-      <GuestAuthModal
-        isOpen={isGuestAuthModalOpen}
-        onClose={() => setIsGuestAuthModalOpen(false)}
-        featureName="AI Mock Interview Campaign"
-      />
     </>
   );
 }

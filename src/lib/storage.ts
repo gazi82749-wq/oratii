@@ -89,7 +89,19 @@ async function syncSession(type: string, score: number, sessionData: any = null)
   if (typeof window === 'undefined') return;
   try {
     const { data: { session } } = await supabase.auth.getSession();
-    if (!session) return;
+    if (!session) {
+      // Guest learner: persist via secure HTTP-only guest cookie endpoint
+      await fetch('/api/guest/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionType: type,
+          score: score || 0,
+          sessionData,
+        }),
+      }).catch(() => {});
+      return;
+    }
     
     await supabase.from('sessions').insert({
       user_id: session.user.id,
@@ -150,7 +162,21 @@ export async function fetchCloudHistory(type: string | null = null) {
   if (typeof window === 'undefined') return null;
   try {
     const { data: { session } } = await supabase.auth.getSession();
-    if (!session) return null;
+    if (!session) {
+      const guestRes = await fetch('/api/guest/sessions', { cache: 'no-store' });
+      if (!guestRes.ok) return null;
+      const guestJson = await guestRes.json();
+      const guestSessions = Array.isArray(guestJson?.sessions) ? guestJson.sessions : [];
+      return guestSessions
+        .filter((row: any) => !type || type === 'all' || row.session_type === type)
+        .map((row: any) => ({
+          ...(row.session_data || {}),
+          id: row.id,
+          type: row.session_type,
+          timestamp: row.created_at,
+          scores: row.session_data?.scores || { overall: row.score || 0 },
+        }));
+    }
 
     const sevenDaysAgoISO = new Date(Date.now() - RETENTION_PERIOD_MS).toISOString();
 

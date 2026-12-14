@@ -235,7 +235,7 @@ export default function SignupClient() {
                         Referral Bonus Unlocked! 🎉
                       </h4>
                       <p className="text-xs font-bold text-amber-950 mt-0.5 leading-snug">
-                        You were invited by a friend! Sign up now to claim <span className="underline decoration-amber-600 font-black">10 Base + 5 Bonus Credits (15 Total Credits)</span> instantly.
+                        You were invited by a friend! Sign up to sync your <span className="underline decoration-amber-600 font-black">100% Free AI Coaching &amp; Progress</span> across devices.
                       </p>
                     </div>
                   </div>

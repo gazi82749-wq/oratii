@@ -1,18 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateAIContent } from '../../../lib/aiFallback';
 import { getDynamicPrompt } from '../../../lib/getDynamicPrompt';
-import { checkAndDecrementUsage, refundUsage } from '../../../lib/billing';
 import { checkRateLimit, AI_RATE_LIMIT } from '../../../lib/rateLimit';
 import { supabase } from '../../../lib/supabaseClient';
+import { GUEST_COOKIE_NAME, attachGuestCookie, resolveOrCreateGuest } from '../../../lib/guestAuth';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 600; // 10-minute maximum processing deadline
 
 export async function POST(request: NextRequest) {
-  let creditConsumed = false;
-  let userIdForRefund: string | null = null;
+  let idempotencyKey = '';
+  let newGuestToken: string | null = null;
 
   try {
-    // Rate limiting
+    // Rate limiting (infrastructure abuse protection)
     const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || request.ip || 'unknown';
     const rateResult = await checkRateLimit(`ai:${ip}`, AI_RATE_LIMIT);
     if (!rateResult.allowed) {
@@ -22,7 +23,7 @@ export async function POST(request: NextRequest) {
       }, { status: 429 });
     }
 
-    // Mandatory authentication
+    // Optional authentication: supports both registered learners and verified anonymous guests
     const authHeader = request.headers.get('authorization');
     let userId: string | null = null;
     if (authHeader && authHeader.startsWith('Bearer ')) {
@@ -30,10 +31,16 @@ export async function POST(request: NextRequest) {
       try {
         const { data: { user } } = await supabase.auth.getUser(token);
         if (user) userId = user.id;
-      } catch (e) { /* ignore */ }
+      } catch { /* ignore */ }
     }
-    if (!userId) {
-      return NextResponse.json({ error: "Authentication required. Please sign in to use deep speech analysis.", authRequired: true }, { status: 401 });
+
+    let callerId = userId;
+    if (!callerId) {
+      const guest = await resolveOrCreateGuest(request);
+      callerId = `guest:${guest.guestId}`;
+      if (guest.isNew || !request.cookies.get(GUEST_COOKIE_NAME)?.value) {
+        newGuestToken = guest.token;
+      }
     }
 
     const formData = await request.formData();
@@ -53,14 +60,16 @@ export async function POST(request: NextRequest) {
     const promptVersion = 'v1_deep_speech';
     const hashString = `${wpm}|${totalFillers}|${situation}|${reqLanguage}|${timedTranscript}|${promptVersion}`;
     const fileHash = crypto.createHash('sha256').update(hashString).digest('hex');
-    const idempotencyKey = `speech-analyzer-deep:${userId}:${fileHash}`;
+    idempotencyKey = `speech-analyzer-deep:${callerId}:${fileHash}`;
     
     const { acquireLock, releaseLock, checkCache, setCache } = await import('../../../lib/idempotency');
     
     // 1. Read-only fast cache check
     const fastCache = await checkCache<any>(`cache:${idempotencyKey}`);
     if (fastCache) {
-      return NextResponse.json(fastCache);
+      const res = NextResponse.json(fastCache);
+      if (newGuestToken) attachGuestCookie(res, newGuestToken);
+      return res;
     }
 
     // 2. Acquire lock
@@ -74,21 +83,10 @@ export async function POST(request: NextRequest) {
       const redisCache = await checkCache<any>(`cache:${idempotencyKey}`);
       if (redisCache) {
         await releaseLock(idempotencyKey);
-        return NextResponse.json(redisCache);
+        const res = NextResponse.json(redisCache);
+        if (newGuestToken) attachGuestCookie(res, newGuestToken);
+        return res;
       }
-
-      // Credit check
-      const usageCheck = await checkAndDecrementUsage(userId, 'speech_analysis_count');
-      if (!usageCheck.allowed) {
-        await releaseLock(idempotencyKey);
-        return NextResponse.json({
-          error: "Credits Exhausted",
-          message: "You've used all your credits. Purchase more credits to continue.",
-          creditExhausted: true
-        }, { status: 403 });
-      }
-      creditConsumed = true;
-      userIdForRefund = userId;
 
       const numWpm = Number(wpm) || 0;
     const numFillers = Number(totalFillers) || 0;
@@ -184,7 +182,9 @@ export async function POST(request: NextRequest) {
       await setCache(`cache:${idempotencyKey}`, responseData, 86400);
     } catch(e) {}
 
-    return NextResponse.json(responseData);
+    const finalRes = NextResponse.json(responseData);
+    if (newGuestToken) attachGuestCookie(finalRes, newGuestToken);
+    return finalRes;
     
     } finally {
       await releaseLock(idempotencyKey);
@@ -192,11 +192,6 @@ export async function POST(request: NextRequest) {
 
   } catch (error: any) {
     console.error("Deep Tone Analysis Error:", error);
-    if (creditConsumed && userIdForRefund) {
-      console.warn(`[SpeechAnalyzerDeep] AI completely failed after deduction. Initiating atomic refund for ${userIdForRefund}...`);
-      const { refundUsage } = await import('../../../lib/billing');
-      await refundUsage(userIdForRefund, 1);
-    }
     return NextResponse.json({ 
       error: "Tone analysis failed", 
       details: error.message 

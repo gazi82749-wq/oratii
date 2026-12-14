@@ -62,7 +62,15 @@ export async function middleware(req: NextRequest) {
     }
   }
 
-  // 0.5 Redirect /dashboard/admin to /admin
+  // 0.5 Redirect legacy pricing & billing URLs (Oratii is 100% free)
+  if (pathname === '/pricing' || pathname.startsWith('/pricing/')) {
+    return NextResponse.redirect(new URL('/', req.url));
+  }
+  if (pathname === '/dashboard/billing' || pathname.startsWith('/dashboard/billing/')) {
+    return NextResponse.redirect(new URL('/dashboard', req.url));
+  }
+
+  // 0.6 Redirect /dashboard/admin to /admin
   if (pathname === '/dashboard/admin') {
     return NextResponse.redirect(new URL('/admin', req.url));
   }
@@ -97,9 +105,8 @@ export async function middleware(req: NextRequest) {
     if (!user) return NextResponse.redirect(new URL('/login?redirectedFrom=' + pathname, req.url));
   }
 
-  // 3. Guard private user routes (/dashboard, /profile, /account)
+  // 3. Guard account-only routes (/profile, /account); /dashboard is open to guests too
   if (
-    pathname.startsWith('/dashboard') ||
     pathname.startsWith('/profile') ||
     pathname.startsWith('/account')
   ) {
@@ -121,6 +128,8 @@ export const config = {
     '/dashboard/:path*',
     '/profile/:path*',
     '/account/:path*',
+    '/pricing',
+    '/pricing/:path*',
     '/api/:path*'
   ],
 };

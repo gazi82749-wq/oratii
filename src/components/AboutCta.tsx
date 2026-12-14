@@ -33,10 +33,10 @@ export default function AboutCta() {
           Start Practice Drills <ArrowRight size={16} />
         </Link>
         <Link
-          href="/pricing"
+          href="/interview"
           className="inline-flex items-center gap-2 px-6 py-4 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs sm:text-sm uppercase tracking-wider border border-slate-200 shadow-sm transition-all"
         >
-          View Credit Plans
+          Try Mock Interview
         </Link>
       </div>
     );
@@ -54,18 +54,18 @@ export default function AboutCta() {
         </Link>
       ) : (
         <Link
-          href="/signup"
+          href="/speech-coach"
           className="inline-flex items-center gap-2.5 px-8 py-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs sm:text-sm uppercase tracking-wider shadow-lg shadow-indigo-200 transition-all cursor-pointer transform hover:-translate-y-0.5"
         >
-          Create Account (5 Welcome Credits) <ArrowRight size={16} />
+          Start Practicing Free <ArrowRight size={16} />
         </Link>
       )}
 
       <Link
-        href="/pricing"
+        href="/interview"
         className="inline-flex items-center gap-2 px-6 py-4 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs sm:text-sm uppercase tracking-wider border border-slate-200 shadow-sm transition-all"
       >
-        View Credit Plans
+        Try Mock Interview
       </Link>
     </div>
   );

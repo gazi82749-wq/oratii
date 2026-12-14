@@ -3,21 +3,21 @@ import { NextRequest, NextResponse } from 'next/server';
 import { fetchWithRetry } from '../../../lib/fetchWithRetry';
 import { STANDARD_ENGLISH_FILLERS, HINGLISH_FILLERS, groupFillerWords } from '../../../lib/constants';
 import { generateAuditedSpeechRubric } from '../../../lib/scoringRubric';
-import { hasUsedTrial, setTrialUsed, isUserLoggedIn } from '../../../lib/trialManager';
 import { checkRateLimit, AI_RATE_LIMIT } from '../../../lib/rateLimit';
-import { checkAndDecrementUsage } from '../../../lib/billing';
 import { supabase } from '../../../lib/supabaseClient';
+import { GUEST_COOKIE_NAME, attachGuestCookie, resolveOrCreateGuest } from '../../../lib/guestAuth';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
+export const maxDuration = 600; // 10-minute maximum processing deadline
+
+const MAX_AUDIO_BYTES = 25 * 1024 * 1024; // 25MB upload limit
 
 export async function POST(request: NextRequest) {
-  let creditConsumed = false;
-  let userIdForRefund: string | null = null;
-  let isAnonymousTrial = false;
+  let idempotencyKey = '';
+  let newGuestToken: string | null = null;
 
   try {
-    // Rate limiting (by IP)
+    // Rate limiting (by IP, infrastructure abuse protection)
     const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || request.ip || 'unknown';
     const rateResult = await checkRateLimit(`ai:${ip}`, AI_RATE_LIMIT);
     if (!rateResult.allowed) {
@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
       }, { status: 429 });
     }
 
-    // Authentication check — Speech Coach allows 2 anonymous sessions
+    // Optional authentication: supports both registered learners and verified anonymous guests
     let userId: string | null = null;
     const authHeader = request.headers.get('authorization');
     if (authHeader && authHeader.startsWith('Bearer ')) {
@@ -35,8 +35,17 @@ export async function POST(request: NextRequest) {
       try {
         const { data: { user } } = await supabase.auth.getUser(token);
         if (user) userId = user.id;
-      } catch (e) {
-        // Token decode failure — treat as anonymous
+      } catch {
+        // Token decode failure — fall back to guest identity
+      }
+    }
+
+    let callerId = userId;
+    if (!callerId) {
+      const guest = await resolveOrCreateGuest(request);
+      callerId = `guest:${guest.guestId}`;
+      if (guest.isNew || !request.cookies.get(GUEST_COOKIE_NAME)?.value) {
+        newGuestToken = guest.token;
       }
     }
 
@@ -46,6 +55,10 @@ export async function POST(request: NextRequest) {
 
     if (!audioFile) {
       return NextResponse.json({ error: "No audio data received!" }, { status: 400 });
+    }
+
+    if (audioFile.size > MAX_AUDIO_BYTES) {
+      return NextResponse.json({ error: "Audio file exceeds maximum allowed size (25MB)." }, { status: 413 });
     }
 
     const apiKey = process.env.DEEPGRAM_API_KEY;
@@ -67,12 +80,14 @@ export async function POST(request: NextRequest) {
     const promptVersion = 'v1_speech_analyzer';
     const hashString = `${buffer.toString('base64')}|${reqLanguage}|${promptVersion}`;
     const fileHash = crypto.createHash('sha256').update(hashString).digest('hex');
-    const idempotencyKey = `speech-analyzer:${userId || 'anon'}:${fileHash}`;
+    idempotencyKey = `speech-analyzer:${callerId}:${fileHash}`;
     
     // 1. Read-only fast cache check
     const fastCache = await checkCache<any>(`cache:${idempotencyKey}`);
     if (fastCache) {
-      return NextResponse.json(fastCache);
+      const res = NextResponse.json(fastCache);
+      if (newGuestToken) attachGuestCookie(res, newGuestToken);
+      return res;
     }
 
     const isLocked = await acquireLock(idempotencyKey);
@@ -85,32 +100,9 @@ export async function POST(request: NextRequest) {
       const redisCache = await checkCache<any>(`cache:${idempotencyKey}`);
       if (redisCache) {
         await releaseLock(idempotencyKey);
-        return NextResponse.json(redisCache);
-      }
-
-      // 3. Billing & Trial deduction
-      if (userId) {
-        const usageCheck = await checkAndDecrementUsage(userId, 'speech_analysis_count');
-        if (!usageCheck.allowed) {
-          await releaseLock(idempotencyKey);
-          return NextResponse.json({
-            error: "Credits Exhausted",
-            message: "You've used all your credits. Purchase more credits to continue using Speech Coach.",
-            creditExhausted: true
-          }, { status: 403 });
-        }
-        userIdForRefund = userId;
-        creditConsumed = true;
-      } else {
-        if (await hasUsedTrial(request)) {
-          await releaseLock(idempotencyKey);
-          return NextResponse.json({
-            error: "Free Trial Ended",
-            message: "You've used your 2 free Speech Coach sessions! Sign up for a free account to get 20 more credits.",
-            trialExpired: true
-          }, { status: 401 });
-        }
-        isAnonymousTrial = true;
+        const res = NextResponse.json(redisCache);
+        if (newGuestToken) attachGuestCookie(res, newGuestToken);
+        return res;
       }
 
     // Send to Deepgram REST API with retry (20s timeout for audio processing)
@@ -211,11 +203,6 @@ export async function POST(request: NextRequest) {
     const auditedRubric = generateAuditedSpeechRubric(wpm, totalFillers, totalDuration, transcript);
     const topFillers = groupFillerWords(words);
 
-    // After a successful analysis, mark trial as used (only affects anonymous users)
-    if (isAnonymousTrial) {
-      await setTrialUsed(request);
-    }
-
     const responseData = {
       status: "success",
       transcript: transcript,
@@ -242,7 +229,9 @@ export async function POST(request: NextRequest) {
       await setCache(`cache:${idempotencyKey}`, responseData, 86400);
     } catch(e) {}
 
-    return NextResponse.json(responseData);
+    const finalRes = NextResponse.json(responseData);
+    if (newGuestToken) attachGuestCookie(finalRes, newGuestToken);
+    return finalRes;
     
     } finally {
       await releaseLock(idempotencyKey);
@@ -250,11 +239,6 @@ export async function POST(request: NextRequest) {
 
   } catch (error: any) {
     console.error("Speech Analyzer Error:", error);
-    if (creditConsumed && userIdForRefund) {
-      console.warn(`[SpeechAnalyzer] AI completely failed after deduction. Initiating atomic refund for ${userIdForRefund}...`);
-      const { refundUsage } = await import('../../../lib/billing');
-      await refundUsage(userIdForRefund, 1);
-    }
     return NextResponse.json({ error: "Speech analysis failed. Please try again.", details: error?.message || 'Unknown error' }, { status: 500 });
   }
 }

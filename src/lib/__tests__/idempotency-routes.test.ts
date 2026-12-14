@@ -135,14 +135,14 @@ describe('Idempotency Routes Integration (Speech Analyzer)', () => {
     });
   };
 
-  it('First request deducts credit, generates output, sets cache', async () => {
+  it('First request generates output without credit deduction and sets cache', async () => {
     const req = createRequest();
     const res = await speechAnalyzerPost(req);
     const data = await res.json();
     
     expect(res.status).toBe(200);
     expect(data.status).toBe('success');
-    expect(usageDeducted).toBe(true);
+    expect(usageDeducted).toBe(false); // Oratii is 100% free: no credit deduction
     expect(refunded).toBe(false);
     expect(memoryCache.size).toBe(1); // Result is cached
   });
@@ -179,7 +179,7 @@ describe('Idempotency Routes Integration (Speech Analyzer)', () => {
     expect(usageDeducted).toBe(false); // Lock prevented deduction
   });
 
-  it('Failed AI request refunds credit', async () => {
+  it('Failed AI request returns 500 without credit deduction', async () => {
     const { fetchWithRetry } = require('../../lib/fetchWithRetry');
     fetchWithRetry.mockRejectedValueOnce(new Error('Deepgram completely failed'));
     
@@ -187,7 +187,7 @@ describe('Idempotency Routes Integration (Speech Analyzer)', () => {
     const res = await speechAnalyzerPost(req);
     
     expect(res.status).toBe(500);
-    expect(usageDeducted).toBe(true); // Must have deducted before fail
-    expect(refunded).toBe(true); // Must refund!
+    expect(usageDeducted).toBe(false);
+    expect(refunded).toBe(false);
   });
 });

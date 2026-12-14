@@ -8,15 +8,12 @@ import {
   ChallengeState,
   DAILY_TASKS
 } from '@/lib/challenge';
-import GuestAuthModal from '@/components/GuestAuthModal';
 import DailyPracticeJourney from '@/components/DailyPracticeJourney';
-import { supabase } from '@/lib/supabaseClient';
 import Footer from '@/components/Footer';
 
 export default function ChallengeClient() {
   const router = useRouter();
   const [state, setState] = useState<ChallengeState | null>(null);
-  const [isGuestAuthModalOpen, setIsGuestAuthModalOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -30,11 +27,6 @@ export default function ChallengeClient() {
   const streakCount = state?.streak_count ?? 0;
 
   const handleStartTask = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.user) {
-      setIsGuestAuthModalOpen(true);
-      return;
-    }
     router.push(
       `/speech-coach?challengeDay=${todayTask.day}&isChallenge=true&topic=${encodeURIComponent(todayTask.title)}`
     );
@@ -112,11 +104,6 @@ export default function ChallengeClient() {
 
       </div>
 
-      <GuestAuthModal
-        isOpen={isGuestAuthModalOpen}
-        onClose={() => setIsGuestAuthModalOpen(false)}
-        featureName="Daily Challenge"
-      />
       <Footer />
     </div>
   );

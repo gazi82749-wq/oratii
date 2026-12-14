@@ -1,17 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateAIContent } from '../../../lib/aiFallback';
 import { getDynamicPrompt } from '../../../lib/getDynamicPrompt';
-import { checkAndDecrementUsage } from '../../../lib/billing';
-import { withAuthAndRateLimit } from '../../../lib/apiWrapper';
-import { supabase } from '../../../lib/supabaseClient';
+import { withOptionalAuthAndRateLimit } from '../../../lib/apiWrapper';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 600;
 
-export const POST = withAuthAndRateLimit(async (request, { user, ip }) => {
-  let creditConsumed = false;
-  let userIdForRefund: string | null = null;
+export const POST = withOptionalAuthAndRateLimit(async (request, { callerId }) => {
   let idempotencyKey = '';
-  const userId = user.id;
 
   try {
     const {
@@ -53,7 +49,7 @@ export const POST = withAuthAndRateLimit(async (request, { user, ip }) => {
     // Hash includes the exact chat history and current answer to prevent double-submitting a turn
     const hashString = `${JSON.stringify(chatHistory || [])}|${currentAnswer || ''}|${topicName}|${promptVersion}`;
     const fileHash = crypto.createHash('sha256').update(hashString).digest('hex');
-    idempotencyKey = `viva:${userId}:${fileHash}`;
+    idempotencyKey = `viva:${callerId}:${fileHash}`;
     
     const { acquireLock, releaseLock, checkCache, setCache } = await import('../../../lib/idempotency');
     
@@ -75,21 +71,6 @@ export const POST = withAuthAndRateLimit(async (request, { user, ip }) => {
       if (redisCache) {
         await releaseLock(idempotencyKey);
         return NextResponse.json(redisCache);
-      }
-
-      // Deduct usage session credit only on the first turn of a viva session
-      if (currentQuestionIndex === 1) {
-        const usageCheck = await checkAndDecrementUsage(userId, 'viva_sessions_count');
-        if (!usageCheck.allowed) {
-          await releaseLock(idempotencyKey);
-          return NextResponse.json({
-            error: "Credits Exhausted",
-            message: "You've used all your credits. Purchase more credits to continue.",
-            creditExhausted: true
-          }, { status: 403 });
-        }
-        creditConsumed = true;
-        userIdForRefund = userId;
       }
 
 
@@ -414,11 +395,6 @@ Candidate is ready to begin. Greet them warmly and ask them to introduce themsel
 
   } catch (error: any) {
     console.error("[Viva Route] Fatal Error:", error);
-    if (typeof creditConsumed !== 'undefined' && creditConsumed && userIdForRefund) {
-      console.warn(`[Viva] AI completely failed after deduction. Initiating atomic refund for ${userIdForRefund}...`);
-      const { refundUsage } = await import('../../../lib/billing');
-      await refundUsage(userIdForRefund, 1);
-    }
     return NextResponse.json(
       { error: 'Viva simulation failed', details: error?.message || 'Unknown error' },
       { status: 500 }

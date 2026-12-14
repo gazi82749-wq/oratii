@@ -1011,7 +1011,7 @@ export default function HomeClient() {
             {[
               {
                 q: 'Is Oratii free to use?',
-                a: 'Yes! Oratii offers a free plan with 10 credits per month. You can practice speech coaching, take mock interviews, and join the daily challenge. Paid plans unlock more credits and advanced features.'
+                a: 'Yes! Oratii is completely free. You can practice speech coaching, take AI mock interviews, join the daily challenge, and use the Trainer Portal with no credits, subscriptions, or mandatory signup.'
               },
               {
                 q: 'How does the AI feedback work?',

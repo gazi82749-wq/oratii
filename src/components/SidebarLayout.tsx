@@ -4,10 +4,9 @@ import { useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Logo } from './Logo';
-import { Mic, FileText, Video, MessageSquare, Trophy, BarChart2, ChevronDown, User, Coins, Briefcase, Home, Sparkles, Crown, Download, GraduationCap } from 'lucide-react';
+import { Mic, FileText, Video, MessageSquare, Trophy, BarChart2, ChevronDown, User, Briefcase, Home, Sparkles, Crown, Download, GraduationCap } from 'lucide-react';
 import StreakBadge from './StreakBadge';
 import { supabase } from '@/lib/supabaseClient';
-import { getUserCredits } from '@/lib/credits';
 
 import EducatorSwitchModal from './EducatorSwitchModal';
 
@@ -16,7 +15,6 @@ export default function SidebarLayout({ children }) {
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [user, setUser] = useState(null);
-  const [userCredits, setUserCredits] = useState<number | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [activeDropdown, setActiveDropdown] = useState(null);
   const [userRole, setUserRole] = useState<string | null>(null);
@@ -62,7 +60,6 @@ export default function SidebarLayout({ children }) {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setUser(session?.user || null);
       if (session?.user) {
-        getUserCredits(session.user.id).then((cr) => setUserCredits(cr)).catch(() => {});
         supabase.from('profiles').select('role').eq('id', session.user.id).single().then(
           ({ data }) => {
             if (data?.role) setUserRole(data.role);
@@ -80,7 +77,6 @@ export default function SidebarLayout({ children }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user || null);
       if (session?.user) {
-        getUserCredits(session.user.id).then((cr) => setUserCredits(cr)).catch(() => {});
         supabase.from('profiles').select('role').eq('id', session.user.id).single().then(
           ({ data }) => {
             if (data?.role) setUserRole(data.role);
@@ -88,7 +84,6 @@ export default function SidebarLayout({ children }) {
           () => {}
         );
       } else {
-        setUserCredits(null);
         setUserRole(null);
       }
       setAuthLoading(false);
@@ -235,8 +230,6 @@ export default function SidebarLayout({ children }) {
               </div>
             </div>
 
-            <Link href="/pricing" className={navLinkClass('/pricing')}>Pricing</Link>
-
             {/* Support Dropdown */}
             <div className="relative dropdown-container">
               <button 
@@ -269,19 +262,12 @@ export default function SidebarLayout({ children }) {
             {/* Auth-aware buttons (rendered in SSR by default for SEO discovery) */}
             {user ? (
               <div className="hidden md:flex items-center gap-2.5">
-                <Link href={userCredits !== null && userCredits >= 99999 ? "/admin" : "/pricing"} rel={userCredits !== null && userCredits >= 99999 ? "nofollow" : undefined} title="View or Top Up Credits" className="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300/80 text-amber-950 text-xs font-black transition-all flex items-center gap-1 shadow-2xs shrink-0">
-                  {userCredits !== null && userCredits >= 99999 ? (
-                    <span className="flex items-center gap-1">
-                      <Crown size={13} className="text-amber-600" />
-                      <span>Admin</span>
-                    </span>
-                  ) : (
-                    <span className="flex items-center gap-1 font-bold">
-                      <Coins size={13} className="text-amber-600 shrink-0" />
-                      <span>{userCredits !== null ? `${userCredits}` : 'Credits'}</span>
-                    </span>
-                  )}
-                </Link>
+                {userRole === 'admin' && (
+                  <Link href="/admin" rel="nofollow" title="Admin Console" className="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300/80 text-amber-950 text-xs font-black transition-all flex items-center gap-1 shadow-2xs shrink-0">
+                    <Crown size={13} className="text-amber-600" />
+                    <span>Admin</span>
+                  </Link>
+                )}
 
                 {/* Sleek Profile Icon Button */}
                 <Link
@@ -373,8 +359,6 @@ export default function SidebarLayout({ children }) {
               })}
             </div>
 
-            <Link href="/pricing" className="text-left text-base font-bold text-slate-900 px-4 py-3 min-h-[48px] flex items-center rounded-xl hover:bg-indigo-50 active:scale-[0.99] transition-all border-t border-indigo-100 pt-3 mt-1">Pricing</Link>
-            
             <div className="flex flex-col gap-1.5 pt-3 border-t border-indigo-100">
               <span className="text-[11px] font-extrabold text-slate-400 uppercase tracking-widest px-2 mb-1">Support</span>
               <Link href="/feedback" className="text-left text-sm font-semibold text-slate-700 px-4 py-2.5 min-h-[44px] flex items-center rounded-xl hover:bg-indigo-50 transition-colors">Submit Feedback</Link>

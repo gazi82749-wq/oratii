@@ -90,6 +90,8 @@ function generateInsight(scoreTrend: number[], streak: number) {
 export default function ProfessionalDashboard() {
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
+  const [isGuestMode, setIsGuestMode] = useState(false);
+  const [clearingGuest, setClearingGuest] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [hasHistory, setHasHistory] = useState(false);
 
@@ -153,14 +155,98 @@ export default function ProfessionalDashboard() {
         const activeUser = user || session?.user;
 
         if (!activeUser) {
-          if (typeof document !== 'undefined') {
-            document.cookie = "Oratii_logged_in=; path=/; max-age=0;";
+          // Path A: Anonymous Guest Learner Mode
+          setIsGuestMode(true);
+          setUser(null);
+
+          let guestDisplayName = 'Guest Learner';
+          let guestMemberSince = new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+          let guestXp = 0;
+          let guestStreak = 0;
+          let guestLevel = 1;
+
+          try {
+            const [guestRes, guestSessionsRes] = await Promise.all([
+              fetch('/api/guest/session', { cache: 'no-store' }),
+              fetch('/api/guest/sessions', { cache: 'no-store' }),
+            ]);
+
+            if (guestRes.ok) {
+              const gData = await guestRes.json();
+              if (gData?.guest) {
+                guestDisplayName = gData.guest.displayName || 'Guest Learner';
+                guestXp = gData.guest.totalXp || 0;
+                guestStreak = gData.guest.currentStreak || 0;
+                guestLevel = gData.guest.level || 1;
+                if (gData.guest.createdAt) {
+                  guestMemberSince = new Date(gData.guest.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+                }
+              }
+            }
+
+            let history: any[] = getHistory() || [];
+            const gamification: any = getGamificationSummary() || { xp: 0, streak: 0, level: 1, nextThreshold: 200, freezes: 0 };
+            const statistics: any = getStatistics() || { totalSessions: 0, averageScore: 0 };
+            const cState: any = getChallengeState() || { streak_count: 0 };
+            setChallengeState(cState);
+
+            if (guestSessionsRes.ok) {
+              const gsData = await guestSessionsRes.json();
+              if (Array.isArray(gsData?.sessions) && gsData.sessions.length > 0 && history.length === 0) {
+                history = gsData.sessions.map((s: any) => {
+                  const payload = s.session_data || {};
+                  const sType = s.session_type || payload.type || 'speech';
+                  return {
+                    id: s.id,
+                    type: sType,
+                    topic: payload.topic || payload.roleTitle || (sType === 'interview' ? 'AI Voice Interview' : 'Speech Coach Analysis'),
+                    timestamp: s.created_at,
+                    scores: { overall: s.score || payload.scores?.overall || 85 },
+                    ...payload,
+                  };
+                });
+              }
+            }
+
+            setProfileState({
+              name: guestDisplayName,
+              email: 'Anonymous Guest Session (Cookie-Preserved)',
+              avatar: null,
+            });
+
+            let recentScore = 0;
+            if (history.length > 0) {
+              recentScore = history[0]?.scores?.overall || 0;
+              setHasHistory(true);
+              setRecentSessions(history.slice(0, 5));
+              setScoreTrend([...history].slice(0, 10).reverse().map((s: any) => s?.scores?.overall || 0));
+
+              const allScores = history.map((s: any) => s?.scores?.overall || 0).filter((sc: number) => sc > 0);
+              if (allScores.length > 0) {
+                statistics.averageScore = Math.round(allScores.reduce((a: number, b: number) => a + b, 0) / allScores.length);
+                statistics.totalSessions = Math.max(statistics.totalSessions || 0, history.length);
+              }
+            }
+
+            setStats({
+              xp: Math.max(gamification.xp || 0, guestXp),
+              streak: Math.max(cState.streak_count || 0, gamification.streak || 0, guestStreak),
+              recentScore,
+              level: Math.max(gamification.level || 1, guestLevel),
+              nextThreshold: gamification.nextThreshold || 200,
+              freezes: gamification.freezes || 0,
+              totalSessions: statistics.totalSessions || 0,
+              averageScore: statistics.averageScore || 0,
+              memberSince: guestMemberSince,
+            });
+            setSettingsState(getSettings() || { notifications: true, theme: 'light' });
+          } catch (guestErr) {
+            console.warn('[Dashboard] Guest initialization notice:', guestErr);
           }
-          await supabase.auth.signOut();
-          router.push('/login');
           return;
         }
 
+        setIsGuestMode(false);
         setUser(activeUser);
 
         // Load Profile from Local Storage & Supabase
@@ -431,53 +517,93 @@ export default function ProfessionalDashboard() {
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                Welcome back, {profile.name}!
+                {isGuestMode ? `Welcome, ${profile.name}!` : `Welcome back, ${profile.name}!`}
               </h1>
               <span className="px-3 py-1 bg-[#F2A93B] text-[#0F1426] text-[11px] font-bold uppercase rounded-full shadow-sm flex items-center gap-1">
-                <Sparkles size={12} /> Pro Presenter
+                <Sparkles size={12} /> {isGuestMode ? 'Free Guest Access' : 'Free Unlimited'}
               </span>
             </div>
             <p className="text-xs sm:text-sm font-normal text-slate-300 flex flex-wrap items-center gap-3">
               <span>{profile.email}</span>
               <span className="text-slate-500">•</span>
-              <span>Member since {stats.memberSince}</span>
+              <span>{isGuestMode ? `Session since ${stats.memberSince}` : `Member since ${stats.memberSince}`}</span>
             </p>
+            {isGuestMode && (
+              <p className="text-[11px] text-slate-400 pt-1 max-w-xl">
+                Clearing browser cookies or switching devices may result in loss of anonymous guest history. Create an optional free account anytime to sync across devices.
+              </p>
+            )}
           </div>
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-3 shrink-0 z-10">
-          <button
-            onClick={() => setIsSetPasswordModalOpen(true)}
-            className="px-4 py-2.5 bg-[#F2A93B]/20 hover:bg-[#F2A93B]/30 border border-[#F2A93B]/40 text-[#F2A93B] text-xs font-bold rounded-2xl transition-all cursor-pointer shadow-sm flex items-center gap-2"
-            title="Create or update your email login password"
-          >
-            <KeyRound size={15} />
-            <span>Set Password</span>
-          </button>
+        <div className="flex flex-wrap items-center gap-3 shrink-0 z-10">
+          {isGuestMode ? (
+            <>
+              <Link
+                href="/signup"
+                className="px-4 py-2.5 bg-[#F2A93B] hover:bg-amber-400 text-[#0F1426] text-xs font-extrabold rounded-2xl transition-all cursor-pointer shadow-sm flex items-center gap-2"
+              >
+                <Sparkles size={15} />
+                <span>Save Progress (Optional Sign Up)</span>
+              </Link>
+              <button
+                disabled={clearingGuest}
+                onClick={async () => {
+                  setClearingGuest(true);
+                  try {
+                    await fetch('/api/guest/session', { method: 'DELETE' });
+                    if (typeof window !== 'undefined') {
+                      localStorage.removeItem('Oratii_sessions');
+                      localStorage.removeItem('Oratii_20day_challenge_state');
+                    }
+                    window.location.reload();
+                  } finally {
+                    setClearingGuest(false);
+                  }
+                }}
+                className="px-4 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/20 text-rose-300 text-xs font-bold rounded-2xl transition-all cursor-pointer shadow-sm flex items-center gap-2 disabled:opacity-50"
+                title="Delete anonymous guest profile and history"
+              >
+                <LogOut size={15} />
+                <span>{clearingGuest ? 'Clearing...' : 'Clear Guest Data'}</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                onClick={() => setIsSetPasswordModalOpen(true)}
+                className="px-4 py-2.5 bg-[#F2A93B]/20 hover:bg-[#F2A93B]/30 border border-[#F2A93B]/40 text-[#F2A93B] text-xs font-bold rounded-2xl transition-all cursor-pointer shadow-sm flex items-center gap-2"
+                title="Create or update your email login password"
+              >
+                <KeyRound size={15} />
+                <span>Set Password</span>
+              </button>
 
-          <button
-            onClick={handleOpenEditModal}
-            className="px-4 py-2.5 bg-white/10 hover:bg-white/15 border border-white/10 text-white text-xs font-bold rounded-2xl transition-all cursor-pointer shadow-sm flex items-center gap-2"
-          >
-            <Edit3 size={15} className="text-[#F2A93B]" />
-            <span>Edit Profile</span>
-          </button>
+              <button
+                onClick={handleOpenEditModal}
+                className="px-4 py-2.5 bg-white/10 hover:bg-white/15 border border-white/10 text-white text-xs font-bold rounded-2xl transition-all cursor-pointer shadow-sm flex items-center gap-2"
+              >
+                <Edit3 size={15} className="text-[#F2A93B]" />
+                <span>Edit Profile</span>
+              </button>
 
-          <button
-            onClick={async () => {
-              if (typeof document !== 'undefined') {
-                document.cookie = "Oratii_logged_in=; path=/; max-age=0;";
-              }
-              await supabase.auth.signOut();
-              window.location.href = '/login';
-            }}
-            className="px-4 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/20 text-rose-300 text-xs font-bold rounded-2xl transition-all cursor-pointer shadow-sm flex items-center gap-2"
-            title="Sign Out"
-          >
-            <LogOut size={15} />
-            <span>Sign Out</span>
-          </button>
+              <button
+                onClick={async () => {
+                  if (typeof document !== 'undefined') {
+                    document.cookie = "Oratii_logged_in=; path=/; max-age=0;";
+                  }
+                  await supabase.auth.signOut();
+                  window.location.href = '/login';
+                }}
+                className="px-4 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/20 text-rose-300 text-xs font-bold rounded-2xl transition-all cursor-pointer shadow-sm flex items-center gap-2"
+                title="Sign Out"
+              >
+                <LogOut size={15} />
+                <span>Sign Out</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 

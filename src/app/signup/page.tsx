@@ -6,13 +6,13 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://oratii.in';
 
 export const metadata: Metadata = {
   title: 'Create Free Account | Oratii AI Speech & Interview Coach',
-  description: 'Create your free Oratii account. Get 15 free AI coaching credits for real-time speech analysis, vocal pacing, and voice mock interviews.',
+  description: 'Create an optional free Oratii account to sync your speech coaching, vocal pacing, and AI mock interview progress across devices.',
   alternates: {
     canonical: `${siteUrl}/signup`,
   },
   openGraph: {
     title: 'Create Free Account | Oratii AI Speech & Interview Coach',
-    description: 'Create your free Oratii account. Claim 15 free AI coaching credits for vocal pacing and mock interview practice.',
+    description: 'Create an optional free Oratii account to sync your vocal pacing and mock interview practice across devices.',
     url: `${siteUrl}/signup`,
     siteName: 'Oratii',
     images: [
@@ -29,7 +29,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'Create Free Account | Oratii AI Speech Coach',
-    description: 'Get started with 15 free AI speech coaching and mock interview credits.',
+    description: 'Optional free account to save and sync your AI speech coaching and mock interview progress.',
     images: [`${siteUrl}/og-image.png`],
   },
 };
@@ -43,7 +43,7 @@ const signupFaqSchema = {
       name: 'Is Oratii free to get started?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Yes! Creating a free Oratii account gives you 10 base welcome credits (or 15 credits with a referral link) to test speech analysis, pacing evaluation, and mock interview practice with zero credit card required.',
+        text: 'Yes! Oratii is 100% free with no credits or payment required. You can practice as a guest right away or create an optional free account to sync your progress across devices.',
       },
     },
     {

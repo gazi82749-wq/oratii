@@ -36,7 +36,9 @@
 
 ## 🗄 Database Schema & Supabase Models
 
-* **`profiles`**: User account metadata (`id`, `email`, `full_name`, `avatar_url`, `role` [`user`|`admin`], `current_plan` [`free`|`pro`|`enterprise`], `credits`, `streak`, `xp`, `created_at`, `updated_at`).
+* **`profiles`**: User account metadata (`id`, `email`, `full_name`, `avatar_url`, `role` [`user`|`trainer`|`admin`], `current_plan`, `credits`, `streak`, `xp`, `created_at`, `updated_at`).
+* **`guest_profiles`**: Anonymous guest learner profiles (`id`, `display_name`, `total_xp`, `current_streak`, `level`, `created_at`, `last_active_at`) — protected by RLS and accessed only via HMAC-signed HTTP-only cookie (`oratii_guest_token`).
+* **`guest_sessions`**: Anonymous guest practice history (`id`, `guest_id`, `session_type`, `score`, `session_data`, `created_at`) — strictly isolated by verified `guest_id`.
 * **`session_reports`**: Speech, PPT, and Interview session logs (`id`, `user_id`, `session_type` [`speech`|`ppt`|`interview`|`viva`], `scores` JSON, `transcript`, `wpm`, `filler_words`, `duration`, `created_at`).
 * **`payments`**: Razorpay transaction logs (`id`, `user_id`, `user_email`, `amount`, `plan`, `razorpay_payment_id`, `status` [`completed`|`failed`|`refunded`], `method`, `created_at`).
 * **`viva_questions`**: Question bank items (`id`, `question`, `subject`, `category`, `difficulty` [`easy`|`medium`|`hard`], `times_used`, `created_at`).
@@ -63,14 +65,14 @@ Located in `src/lib/aiFallback.ts`, the multi-AI waterfall ensures 99.9% uptime 
 | Route | Feature Description | API Endpoints Used |
 | :--- | :--- | :--- |
 | `/` | Landing page with dynamic headline, audience tabs, interactive AI demo preview (`HeroShowcase`), full FAQ accordion, trust & privacy badges, and SaasHub approval seal | - |
-| `/speech-coach` | Studio for speech practice with STT, WPM counter, filler word detection, AI feedback, "Microphone Active" live session telemetry during recording, & free Topic Speech generator (`/api/speech-writer` is free; credit consumed only on audio evaluation) | `/api/speech-writer`, `/api/speech-analyzer`, `/api/speech-analyzer-deep` |
+| `/speech-coach` | 100% free speech practice studio with STT, WPM counter, filler word detection, AI feedback, "Microphone Active" live session telemetry, & Topic Speech generator (supports both anonymous guests and registered learners with no credit limits) | `/api/speech-writer`, `/api/speech-analyzer`, `/api/speech-analyzer-deep` |
 | `/presentation` | Slide deck analyzer supporting PPTX/PDF uploads, slide audit, and live presentation mode | `/api/convert-pptx`, `/api/presentations/*`, `/api/analyze-body-language` |
-| `/interview` | Live AI Video Mock Interview Studio (Mocklingo-style dual-pane call): Left pane photorealistic AI interviewer (Sarah Jenkins / Marcus Vance) with speaking animations; Right pane live candidate webcam (`react-webcam`) with on/off toggle; Top question bar with audio replay; Real-time voice answer capture, STAR pacing cues, and automated evaluation reports | `/api/interview-eval`, `/api/interview/reminder` |
+| `/interview` | 100% free Live AI Video Mock Interview Studio (supports both anonymous guests and registered learners): Left pane AI interviewer; Right pane candidate webcam; STAR pacing cues, and automated evaluation reports | `/api/viva`, `/api/interview-eval`, `/api/interview/reminder` |
 | `/viva` | Academic viva defense examiner for thesis and technical subject Q&A | `/api/viva` |
-| `/challenge` | Daily Communication Challenge with 7-Day progressive vocal habit journey (`SEVEN_DAY_JOURNEY`), daily prompt cards, and streak tracking | `/api/cron/streak-reminder` |
-| `/dashboard` | User performance dashboard showing XP, streak, First Practice 60s activation card, embedded 7-Day Practice Journey, session history, & billing link | `/api/free-upgrade` |
-| `/reports` & `/reports/[id]` | Detailed breakdown reports with 4-part Actionable Coaching Framework (Strengths, Weaknesses, How to improve, What to practice next), Recharts visual graphs & jsPDF export | - |
-| `/pricing` & `/dashboard/billing` | Plan comparison and Razorpay checkout modal (Pro & Enterprise) | `/api/razorpay/create-order`, `/api/webhooks/razorpay` |
+| `/challenge` | 100% free Daily Communication Challenge with 7-Day progressive vocal habit journey (`SEVEN_DAY_JOURNEY`), daily prompt cards, and streak tracking (open to guests) | `/api/cron/streak-reminder` |
+| `/dashboard` | Dual-mode performance dashboard (supports both Anonymous Guest Mode via `/api/guest/*` and Registered Learner accounts) showing XP, streak, First Practice 60s activation card, embedded 7-Day Practice Journey, & session history | `/api/guest/session`, `/api/guest/sessions` |
+| `/reports` & `/reports/[id]` | Detailed breakdown reports with 4-part Actionable Coaching Framework (Strengths, Weaknesses, How to improve, What to practice next), Recharts visual graphs & jsPDF export | `/api/guest/sessions` |
+| `/pricing` & `/dashboard/billing` | Legacy routes permanently redirected (`/` and `/dashboard`) as Oratii is 100% free with no credits or paid plans | - |
 | `/feedback` & `/support` | Help desk ticket submission and platform rating form | `/api/contact`, `/api/admin/feedback` |
 | `/trainer` | Trainer Academy for cohort management, batch assignments, & code joins | `/api/trainer/*`, `/join/[code]` |
 | `/campus-placement-interview` | SEO Pillar: Engineering & graduate campus placement guide, round breakdowns, 5 common questions & readiness checklist | - |

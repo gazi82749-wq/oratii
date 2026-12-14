@@ -8,14 +8,10 @@ import { groupFillerWords } from '../../lib/constants';
 import { completeChallengeDay } from '../../lib/challenge';
 import dynamic from 'next/dynamic';
 import XPToast from '../../components/XPToast';
-import { checkAndDeductCredits } from '../../lib/credits';
 import { supabase } from '../../lib/supabaseClient';
 import { trackEvent } from '@/lib/analytics';
 import { getHistory } from '@/lib/storage';
 
-const TrialSignupPrompt = dynamic(() => import('../../components/TrialSignupPrompt'), { ssr: false });
-const GuestAuthModal = dynamic(() => import('../../components/GuestAuthModal'), { ssr: false });
-const InsufficientCreditsModal = dynamic(() => import('../../components/InsufficientCreditsModal'), { ssr: false });
 const ConfidenceGraph = dynamic(() => import('../../components/ConfidenceGraph'), { ssr: false });
 const ScoreRing = dynamic(() => import('../../components/ConfidenceGraph').then(mod => mod.ScoreRing), { ssr: false });
 const MediaPreviewPlayer = dynamic(() => import('../../components/MediaPreviewPlayer'), { ssr: false });
@@ -56,9 +52,6 @@ export default function SpeechCoach() {
   const [isDeepLoading, setIsDeepLoading] = useState(false);
   const [results, setResults] = useState<any>(null);
   const [showScoreAudit, setShowScoreAudit] = useState(false);
-  const [isGuestAuthModalOpen, setIsGuestAuthModalOpen] = useState(false);
-  const [isCreditModalOpen, setIsCreditModalOpen] = useState(false);
-  const [creditBalance, setCreditBalance] = useState(0);
   const [xpEvents, setXpEvents] = useState([]);
   const [language, setLanguage] = useState('hi');
   const [situation, setSituation] = useState('');
@@ -108,12 +101,6 @@ export default function SpeechCoach() {
   }, [language]);
 
   const startCleanDrill = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.user) {
-      setIsGuestAuthModalOpen(true);
-      return;
-    }
-
     setCleanDrillSeconds(30);
     setCleanDrillTranscript('');
     setCleanDrillFillers([]);
@@ -269,12 +256,6 @@ export default function SpeechCoach() {
   };
 
   const startRecording = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.user) {
-      setIsGuestAuthModalOpen(true);
-      return;
-    }
-
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
@@ -373,21 +354,8 @@ export default function SpeechCoach() {
       return;
     }
 
-    // 1. Check Auth & Credits before starting analysis
+    // Optional session: works for both signed-in learners and anonymous guests
     const { data: { session } } = await supabase.auth.getSession();
-
-    if (!session?.user) {
-      setIsGuestAuthModalOpen(true);
-      return;
-    } else {
-      // Signed-in user: deduct 1 credit for Speech Coach analysis
-      const creditCheck = await checkAndDeductCredits(session.user.id, 1);
-      if (!creditCheck.allowed) {
-        setCreditBalance(creditCheck.remainingCredits);
-        setIsCreditModalOpen(true);
-        return;
-      }
-    }
 
     // Keep user on action screen with clear progress loader for 1-2s while fetching transcript
     setIsLoading(true);
@@ -829,11 +797,6 @@ export default function SpeechCoach() {
 
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.user) {
-        setIsGuestAuthModalOpen(true);
-        setTopicLoading(false);
-        return;
-      }
 
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (session?.access_token) {
@@ -2276,9 +2239,6 @@ export default function SpeechCoach() {
       )}
 
       <XPToast events={xpEvents} onComplete={() => setXpEvents([])} />
-      <TrialSignupPrompt isOpen={showTrialPrompt} onClose={() => setShowTrialPrompt(false)} />
-      <GuestAuthModal isOpen={isGuestAuthModalOpen} onClose={() => setIsGuestAuthModalOpen(false)} featureName="Speech Coach" />
-      <InsufficientCreditsModal isOpen={isCreditModalOpen} onClose={() => setIsCreditModalOpen(false)} requiredCredits={1} currentBalance={creditBalance} featureName="Speech Coach" />
     </div>
   );
 }

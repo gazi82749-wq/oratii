@@ -84,15 +84,11 @@ export default function Footer() {
               <li><Link href="/tools/elevator-pitch-timer" className="hover:text-amber-400 transition-colors flex items-center gap-1.5"><Timer size={13} className="text-[#F2A93B]" /> Elevator Pitch Timer</Link></li>
               <li><Link href="/interview" className="hover:text-amber-400 transition-colors">Mock Interview Studio</Link></li>
               <li><Link href="/challenge" className="hover:text-amber-400 transition-colors">Daily Challenge</Link></li>
-              <li><Link href="/pricing" className="hover:text-amber-400 transition-colors">Pricing Plans</Link></li>
-              {user ? (
+              <li><Link href="/dashboard" rel="nofollow" className="hover:text-amber-400 transition-colors">My Dashboard</Link></li>
+              <li><Link href="/reports" rel="nofollow" className="hover:text-amber-400 transition-colors">Session Reports</Link></li>
+              {!user && (
                 <>
-                  <li><Link href="/dashboard" rel="nofollow" className="hover:text-amber-400 transition-colors">My Dashboard</Link></li>
-                  <li><Link href="/reports" rel="nofollow" className="hover:text-amber-400 transition-colors">Session Reports</Link></li>
-                </>
-              ) : (
-                <>
-                  <li><Link href="/signup" className="hover:text-amber-400 transition-colors">Get Started Free</Link></li>
+                  <li><Link href="/signup" className="hover:text-amber-400 transition-colors">Create Free Account</Link></li>
                   <li><Link href="/login" className="hover:text-amber-400 transition-colors">Account Login</Link></li>
                 </>
               )}

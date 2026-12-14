@@ -1,15 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateAIContent } from '../../../lib/aiFallback';
 import { getDynamicPrompt } from '../../../lib/getDynamicPrompt';
-import { checkAndDecrementUsage, refundUsage } from '../../../lib/billing';
-import { withAuthAndRateLimit } from '../../../lib/apiWrapper';
-import { supabase } from '../../../lib/supabaseClient';
+import { withOptionalAuthAndRateLimit } from '../../../lib/apiWrapper';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 600;
 
-export const POST = withAuthAndRateLimit(async (request, { user, ip }) => {
+export const POST = withOptionalAuthAndRateLimit(async (request, { callerId }) => {
   try {
-    const userId = user.id;
     // 3. Parse Request Payload
     const {
       transcript = '',
@@ -35,7 +33,7 @@ export const POST = withAuthAndRateLimit(async (request, { user, ip }) => {
     const promptVersion = 'v1_interview_eval';
     const hashString = `${transcript.trim()}|${roleTitle}|${resumeText}|${difficultyLevel}|${promptVersion}`;
     const fileHash = crypto.createHash('sha256').update(hashString).digest('hex');
-    const idempotencyKey = `interview-eval:${userId}:${fileHash}`;
+    const idempotencyKey = `interview-eval:${callerId}:${fileHash}`;
     
     const { acquireLock, releaseLock, checkCache, setCache } = await import('../../../lib/idempotency');
     
@@ -58,19 +56,6 @@ export const POST = withAuthAndRateLimit(async (request, { user, ip }) => {
         await releaseLock(idempotencyKey);
         return NextResponse.json(redisCache);
       }
-
-      // 4. Deduct Credits
-      const usageCheck = await checkAndDecrementUsage(userId, 'viva_sessions_count');
-      if (!usageCheck.allowed) {
-        await releaseLock(idempotencyKey);
-        return NextResponse.json({
-          error: "Credits Exhausted",
-          message: "You've used all your credits. Purchase more credits to continue.",
-          creditExhausted: true
-        }, { status: 403 });
-      }
-      
-      let creditConsumed = true;
 
       try {
         // 5. Construct AI Prompt for Dynamic Interview Evaluation
@@ -207,10 +192,6 @@ export const POST = withAuthAndRateLimit(async (request, { user, ip }) => {
     return NextResponse.json(responseData);
 
       } catch (aiError) {
-        if (creditConsumed) {
-          console.warn(`[InterviewEval] AI failed. Refunding credit for ${userId}`);
-          await refundUsage(userId, 1);
-        }
         throw aiError;
       }
     } finally {

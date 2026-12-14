@@ -2,12 +2,12 @@
 import { NextResponse } from 'next/server';
 import { generateAIContent } from '../../../lib/aiFallback';
 import { getDynamicPrompt } from '../../../lib/getDynamicPrompt';
-import { withAuthAndRateLimit } from '../../../lib/apiWrapper';
+import { withOptionalAuthAndRateLimit } from '../../../lib/apiWrapper';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
+export const maxDuration = 600;
 
-export const POST = withAuthAndRateLimit(async (request, { user, ip }) => {
+export const POST = withOptionalAuthAndRateLimit(async (request, { callerId }) => {
   let idempotencyKey = '';
   try {
     const body = await request.json();
@@ -26,7 +26,7 @@ export const POST = withAuthAndRateLimit(async (request, { user, ip }) => {
     const promptVersion = 'v2_speech_writer';
     const hashString = `${topic.trim()}|${tone}|${audience}|${promptVersion}`;
     const fileHash = crypto.createHash('sha256').update(hashString).digest('hex');
-    idempotencyKey = `speech-writer:${user.id}:${fileHash}`;
+    idempotencyKey = `speech-writer:${callerId}:${fileHash}`;
     
     const { acquireLock, releaseLock, checkCache, setCache } = await import('../../../lib/idempotency');
     

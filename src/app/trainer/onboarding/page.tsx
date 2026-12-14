@@ -252,7 +252,7 @@ export default function TrainerOnboardingPage() {
                   <CheckCircle2 size={15} className="text-indigo-600 shrink-0" /> Student Pacing & Filler Word Metrics
                 </span>
                 <span className="flex items-center gap-2">
-                  <CheckCircle2 size={15} className="text-indigo-600 shrink-0" /> Private Financial & Earnings Portal
+                  <CheckCircle2 size={15} className="text-indigo-600 shrink-0" /> Private Student Progress &amp; Batch Analytics
                 </span>
               </div>
             </div>
