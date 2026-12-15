@@ -4,7 +4,7 @@ import { getDynamicPrompt } from '../../../lib/getDynamicPrompt';
 import { withOptionalAuthAndRateLimit } from '../../../lib/apiWrapper';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 600;
+export const maxDuration = 300;
 
 export const POST = withOptionalAuthAndRateLimit(async (request, { callerId }) => {
   try {

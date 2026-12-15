@@ -5,7 +5,7 @@ import { getDynamicPrompt } from '../../../lib/getDynamicPrompt';
 import { withOptionalAuthAndRateLimit } from '../../../lib/apiWrapper';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 600;
+export const maxDuration = 300;
 
 export const POST = withOptionalAuthAndRateLimit(async (request, { callerId }) => {
   let idempotencyKey = '';
@@ -27,9 +27,9 @@ export const POST = withOptionalAuthAndRateLimit(async (request, { callerId }) =
     const hashString = `${topic.trim()}|${tone}|${audience}|${promptVersion}`;
     const fileHash = crypto.createHash('sha256').update(hashString).digest('hex');
     idempotencyKey = `speech-writer:${callerId}:${fileHash}`;
-    
+
     const { acquireLock, releaseLock, checkCache, setCache } = await import('../../../lib/idempotency');
-    
+
     // 1. Read-only fast cache check
     const fastCache = await checkCache<any>(`cache:${idempotencyKey}`);
     if (fastCache) {
@@ -50,9 +50,9 @@ export const POST = withOptionalAuthAndRateLimit(async (request, { callerId }) =
         return NextResponse.json(redisCache);
       }
 
-    const baseAdminPrompt = await getDynamicPrompt('speech_coach', 'You help people practice speaking naturally.');
+      const baseAdminPrompt = await getDynamicPrompt('speech_coach', 'You help people practice speaking naturally.');
 
-    const systemPrompt = `
+      const systemPrompt = `
       ${baseAdminPrompt}
       Write a short, natural, conversational speech (120-160 words) on the given topic.
 
@@ -78,52 +78,52 @@ export const POST = withOptionalAuthAndRateLimit(async (request, { callerId }) =
       }
     `;
 
-    const userPrompt = `Topic: "${topic.trim()}"\nContext: "${audience}"\nTone: "${tone}"`;
+      const userPrompt = `Topic: "${topic.trim()}"\nContext: "${audience}"\nTone: "${tone}"`;
 
-    const aiResponse = await generateAIContent({
-      systemPrompt,
-      userPrompt,
-      temperature: 0.7,
-    });
+      const aiResponse = await generateAIContent({
+        systemPrompt,
+        userPrompt,
+        temperature: 0.7,
+      });
 
-    let title = `Speech on ${topic.trim()}`;
-    let speech = "";
-    let tips = [
-      "Speak clearly and at a steady pace.",
-      "Maintain good eye contact with your audience.",
-      "Stand tall and speak with confidence."
-    ];
+      let title = `Speech on ${topic.trim()}`;
+      let speech = "";
+      let tips = [
+        "Speak clearly and at a steady pace.",
+        "Maintain good eye contact with your audience.",
+        "Stand tall and speak with confidence."
+      ];
 
-    try {
-      const jsonMatch = aiResponse.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        const parsed = JSON.parse(jsonMatch[0]);
-        if (parsed.title) title = parsed.title;
-        if (parsed.speech) speech = parsed.speech;
-        if (Array.isArray(parsed.tips) && parsed.tips.length > 0) tips = parsed.tips;
+      try {
+        const jsonMatch = aiResponse.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          const parsed = JSON.parse(jsonMatch[0]);
+          if (parsed.title) title = parsed.title;
+          if (parsed.speech) speech = parsed.speech;
+          if (Array.isArray(parsed.tips) && parsed.tips.length > 0) tips = parsed.tips;
+        }
+      } catch (e) {
+        console.warn("JSON parse fallback used for speech writer");
       }
-    } catch (e) {
-      console.warn("JSON parse fallback used for speech writer");
-    }
 
-    if (!speech) {
-      speech = aiResponse.replace(/```json|```/g, '').trim();
-    }
-
-    const responseData = {
-      status: "success",
-      data: {
-        title,
-        speech,
-        tips,
+      if (!speech) {
+        speech = aiResponse.replace(/```json|```/g, '').trim();
       }
-    };
 
-    try {
-      await setCache(`cache:${idempotencyKey}`, responseData, 86400);
-    } catch(e) {}
+      const responseData = {
+        status: "success",
+        data: {
+          title,
+          speech,
+          tips,
+        }
+      };
 
-    return NextResponse.json(responseData);
+      try {
+        await setCache(`cache:${idempotencyKey}`, responseData, 86400);
+      } catch (e) { }
+
+      return NextResponse.json(responseData);
 
     } finally {
       await releaseLock(idempotencyKey);

@@ -4,7 +4,7 @@ import { getDynamicPrompt } from '../../../lib/getDynamicPrompt';
 import { withOptionalAuthAndRateLimit } from '../../../lib/apiWrapper';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 600;
+export const maxDuration = 300;
 
 export const POST = withOptionalAuthAndRateLimit(async (request, { callerId }) => {
   let idempotencyKey = '';
@@ -50,9 +50,9 @@ export const POST = withOptionalAuthAndRateLimit(async (request, { callerId }) =
     const hashString = `${JSON.stringify(chatHistory || [])}|${currentAnswer || ''}|${topicName}|${promptVersion}`;
     const fileHash = crypto.createHash('sha256').update(hashString).digest('hex');
     idempotencyKey = `viva:${callerId}:${fileHash}`;
-    
+
     const { acquireLock, releaseLock, checkCache, setCache } = await import('../../../lib/idempotency');
-    
+
     // 1. Read-only fast cache check
     const fastCache = await checkCache<any>(`cache:${idempotencyKey}`);
     if (fastCache) {
@@ -75,29 +75,29 @@ export const POST = withOptionalAuthAndRateLimit(async (request, { callerId }) =
 
 
 
-    const hasDocument = Boolean(documentContext && documentContext.trim().length > 0);
-    const hasSlides = Boolean(slideAnalysisData);
+      const hasDocument = Boolean(documentContext && documentContext.trim().length > 0);
+      const hasSlides = Boolean(slideAnalysisData);
 
-    let documentInstruction = '';
-    if (hasDocument) {
-      documentInstruction = `CANDIDATE DOCUMENT CONTEXT (Resume / CV / Exam Syllabus):\n${documentContext.slice(0, 3000)}\n
+      let documentInstruction = '';
+      if (hasDocument) {
+        documentInstruction = `CANDIDATE DOCUMENT CONTEXT (Resume / CV / Exam Syllabus):\n${documentContext.slice(0, 3000)}\n
 CRITICAL DIRECTIVE: You MUST reference specific projects, technical skills, job titles, or exam topics mentioned in the candidate's document during the interview discussion.`;
-    } else if (hasSlides) {
-      documentInstruction = `SLIDE-AWARE MODE: Presentation slide data provided:\n${JSON.stringify(slideAnalysisData, null, 2)}`;
-    }
+      } else if (hasSlides) {
+        documentInstruction = `SLIDE-AWARE MODE: Presentation slide data provided:\n${JSON.stringify(slideAnalysisData, null, 2)}`;
+      }
 
-    const isFresher = difficultyLevel === 'fresher' || difficultyLevel === 'junior';
-    const isBpoOrVoice = /bpo|customer|voice/i.test(topicName);
-    const isIelts = /ielts|speaking/i.test(topicName);
-    const isMba = /mba|consulting|strategy/i.test(topicName);
+      const isFresher = difficultyLevel === 'fresher' || difficultyLevel === 'junior';
+      const isBpoOrVoice = /bpo|customer|voice/i.test(topicName);
+      const isIelts = /ielts|speaking/i.test(topicName);
+      const isMba = /mba|consulting|strategy/i.test(topicName);
 
-    let targetStage = 'icebreaker';
-    let stageInstructions = '';
+      let targetStage = 'icebreaker';
+      let stageInstructions = '';
 
-    if (interviewType === 'job_interview') {
-      if (currentQuestionIndex === 1) {
-        targetStage = 'icebreaker';
-        stageInstructions = `
+      if (interviewType === 'job_interview') {
+        if (currentQuestionIndex === 1) {
+          targetStage = 'icebreaker';
+          stageInstructions = `
           STAGE 1: CANDIDATE INTRODUCTION (Turn 1 of 5)
           - Role: You are a Hiring Manager interviewing the candidate for "${topicName}".
           - Task: Greet the candidate warmly and ask them to introduce themselves: "Welcome! To get started, please introduce yourself, your educational background, primary technical skills or tools you are most comfortable with, and key projects you have built."
@@ -106,9 +106,9 @@ CRITICAL DIRECTIVE: You MUST reference specific projects, technical skills, job 
           - Set "stageLabel": "Question 1 of 5: Candidate Intro & Background"
           - Set "answerFormatHint": "Introduce yourself and state your primary technical stack, tools, and key projects."
         `;
-      } else if (currentQuestionIndex === 2) {
-        targetStage = 'specialization';
-        stageInstructions = `
+        } else if (currentQuestionIndex === 2) {
+          targetStage = 'specialization';
+          stageInstructions = `
           STAGE 2: DECLARED TECH STACK & PROJECT MOTIVATION (Turn 2 of 5)
           - DYNAMIC TECH STACK DIRECTIVE (MANDATORY):
             1. Parse the candidate's Turn 1 answer for their name and declared tech stack (e.g., React, Supabase, Python, Java, SQL).
@@ -119,34 +119,34 @@ CRITICAL DIRECTIVE: You MUST reference specific projects, technical skills, job 
           - Set "stageLabel": "Question 2 of 5: Declared Tech Stack & Motivation"
           - Set "answerFormatHint": "Explain what your project does and why you chose your tech stack."
         `;
-      } else if (currentQuestionIndex === 3) {
-        targetStage = 'technical_discussion';
-        if (isBpoOrVoice) {
-          stageInstructions = `
+        } else if (currentQuestionIndex === 3) {
+          targetStage = 'technical_discussion';
+          if (isBpoOrVoice) {
+            stageInstructions = `
             STAGE 3: CUSTOMER HANDLING & VOICE DRILL (Turn 3 of 5)
             - Pose ONE practical customer service situation (1-2 short sentences max): handling an upset caller or de-escalating an SLA delay.
             - Set "currentStage": "technical_discussion"
             - Set "stageLabel": "Question 3 of 5: Customer De-escalation & Voice Drill"
             - Set "answerFormatHint": "Demonstrate empathy, clarity, and your problem-solving steps."
           `;
-        } else if (isIelts) {
-          stageInstructions = `
+          } else if (isIelts) {
+            stageInstructions = `
             STAGE 3: IELTS CUE CARD & ABSTRACT DISCUSSION (Turn 3 of 5)
             - Ask ONE Part 2/3 IELTS prompt (1-2 sentences max) tailored to "${topicName}".
             - Set "currentStage": "technical_discussion"
             - Set "stageLabel": "Question 3 of 5: IELTS Cue Card & Abstract Probe"
             - Set "answerFormatHint": "Express your opinion clearly with varied vocabulary and smooth transitions."
           `;
-        } else if (isMba) {
-          stageInstructions = `
+          } else if (isMba) {
+            stageInstructions = `
             STAGE 3: CASE STUDY & BUSINESS FRAMEWORK (Turn 3 of 5)
             - Pose ONE business trade-off question (1-2 sentences max) testing strategic reasoning.
             - Set "currentStage": "technical_discussion"
             - Set "stageLabel": "Question 3 of 5: Business Case & Strategic Reasoning"
             - Set "answerFormatHint": "Structure your analysis using a clear business framework."
           `;
-        } else if (isFresher) {
-          stageInstructions = `
+          } else if (isFresher) {
+            stageInstructions = `
             STAGE 3: TAILORED TECH CONCEPT & FEATURE CHECK (Turn 3 of 5)
             - Candidate is a CAMPUS FRESHER. Keep questions fair and conversational!
             - Pick ONE specific tool or feature mentioned in their declared tech stack (e.g. React state/props, or Supabase database fetching).
@@ -155,8 +155,8 @@ CRITICAL DIRECTIVE: You MUST reference specific projects, technical skills, job 
             - Set "stageLabel": "Question 3 of 5: Declared Tech Feature Check"
             - Set "answerFormatHint": "Explain how you implemented this feature in your project."
           `;
-        } else {
-          stageInstructions = `
+          } else {
+            stageInstructions = `
             STAGE 3: TECHNICAL & PRACTICAL DEEP-DIVE (Turn 3 of 5)
             - Pick ONE technical trade-off or implementation detail from their declared tech stack.
             - Ask ONE focused technical question (MAX 1-2 SENTENCES, under 30 words).
@@ -164,60 +164,60 @@ CRITICAL DIRECTIVE: You MUST reference specific projects, technical skills, job 
             - Set "stageLabel": "Question 3 of 5: Deep Technical Discussion"
             - Set "answerFormatHint": "Discuss your technical solution, trade-offs, and architecture."
           `;
-        }
-      } else if (currentQuestionIndex === 4) {
-        targetStage = 'system_design';
-        stageInstructions = `
+          }
+        } else if (currentQuestionIndex === 4) {
+          targetStage = 'system_design';
+          stageInstructions = `
           STAGE 4: EDGE CASES & SYSTEM TRADE-OFFS (Turn 4 of 5)
           - Ask ONE question (MAX 1-2 SENTENCES) on how they handle error states, edge cases, or performance bottlenecks in their project or code.
           - Set "currentStage": "system_design"
           - Set "stageLabel": "Question 4 of 5: Edge Cases & Performance Bottlenecks"
           - Set "answerFormatHint": "Explain how you optimize performance and handle unexpected failure states."
         `;
-      } else {
-        targetStage = 'behavioral_star';
-        stageInstructions = `
+        } else {
+          targetStage = 'behavioral_star';
+          stageInstructions = `
           STAGE 5: BEHAVIORAL & STAR METHOD PROBE (Turn 5 of 5 - Final Question)
           - Ask ONE situational behavioral question (1-2 short sentences max) about working under deadline pressure, teamwork, or solving a tough bug.
           - Set "currentStage": "behavioral_star"
           - Set "stageLabel": "Question 5 of 5: Behavioral & STAR Challenge (Final Question)"
           - Set "answerFormatHint": "Structure your answer using Situation, Task, Action, and Result."
         `;
-      }
-    } else {
-      // Academic Viva Progression
-      if (currentQuestionIndex <= 2) {
-        targetStage = 'basic';
-        stageInstructions = `
+        }
+      } else {
+        // Academic Viva Progression
+        if (currentQuestionIndex <= 2) {
+          targetStage = 'basic';
+          stageInstructions = `
           CURRENT LEVEL: LEVEL 1 (BASIC WARMUP - Question ${currentQuestionIndex} of 2)
           - Ask a basic, foundational warmup question specifically tailored to "${topicName}".
           - Set "currentStage": "basic"
           - Set "stageLabel": "Level 1: Basic Warmup"
           - Set "answerFormatHint": "Answer concisely in 1 to 2 sentences."
         `;
-      } else if (currentQuestionIndex <= 4) {
-        targetStage = 'intermediate';
-        stageInstructions = `
+        } else if (currentQuestionIndex <= 4) {
+          targetStage = 'intermediate';
+          stageInstructions = `
           CURRENT LEVEL: LEVEL 2 (INTERMEDIATE EXPLANATION - Question ${currentQuestionIndex} of 4)
           - Ask an intermediate explanation question probing HOW or WHY a specific core aspect of "${topicName}" works.
           - Set "currentStage": "intermediate"
           - Set "stageLabel": "Level 2: Intermediate Explanation"
           - Set "answerFormatHint": "Explain clearly in 2 to 3 sentences."
         `;
-      } else {
-        targetStage = 'advanced';
-        stageInstructions = `
+        } else {
+          targetStage = 'advanced';
+          stageInstructions = `
           CURRENT LEVEL: LEVEL 3 (ADVANCED COMMITTEE DEFENSE - Question ${currentQuestionIndex})
           - Ask a rigorous, challenging committee defense question probing edge cases, technical trade-offs, or real-world risks regarding "${topicName}".
           - Set "currentStage": "advanced"
           - Set "stageLabel": "Level 3: Advanced Committee Defense"
           - Set "answerFormatHint": "Defend your position with comprehensive reasoning."
         `;
+        }
       }
-    }
 
-    const modeInstruction = mode === 'text'
-      ? `CRITICAL MODE DIRECTIVE — TEXT DEFENSE MODE:
+      const modeInstruction = mode === 'text'
+        ? `CRITICAL MODE DIRECTIVE — TEXT DEFENSE MODE:
 The candidate is TYPING their defense answer as text. They are NOT speaking or using a microphone.
 1. DO NOT comment on, evaluate, or score spoken delivery, vocal confidence, voice tone, speaking rate, mic clarity, or oral presentation skills. Spoken delivery evaluation is UNNECESSARY and INVALID in Text Mode.
 2. Evaluate strictly on: Content & Technical Accuracy, Depth of Logic & Reasoning, and Written Structure & Clarity.
@@ -228,7 +228,7 @@ The candidate is TYPING their defense answer as text. They are NOT speaking or u
      "clarity": <0-100 score for written structure and clarity>,
      "overall": <0-100 overall defense score>
    }`
-      : `CRITICAL MODE DIRECTIVE — VOICE DEFENSE MODE:
+        : `CRITICAL MODE DIRECTIVE — VOICE DEFENSE MODE:
 The candidate is SPEAKING their defense answer orally using speech-to-text.
 1. Evaluate spoken delivery, vocal confidence, speech pacing, technical accuracy, and spoken communication clarity.
 2. In your JSON output, return scores strictly for voice mode using these metric keys:
@@ -240,22 +240,22 @@ The candidate is SPEAKING their defense answer orally using speech-to-text.
      "overall": <0-100 overall defense score>
    }`;
 
-    const toneInstruction = examinerTone === 'hostile'
-      ? `EXAMINER PERSONALITY: HOSTILE & SKEPTICAL EXAMINER. Be sharp, demanding, and uncompromising. Press hard on weak points, challenge unverified assumptions aggressively, and maintain a strict defense committee tone.`
-      : `EXAMINER PERSONALITY: FRIENDLY & SUPPORTIVE PANEL. Be encouraging, warm, and constructive. Ask clarifying questions that guide the candidate to showcase their knowledge.`;
+      const toneInstruction = examinerTone === 'hostile'
+        ? `EXAMINER PERSONALITY: HOSTILE & SKEPTICAL EXAMINER. Be sharp, demanding, and uncompromising. Press hard on weak points, challenge unverified assumptions aggressively, and maintain a strict defense committee tone.`
+        : `EXAMINER PERSONALITY: FRIENDLY & SUPPORTIVE PANEL. Be encouraging, warm, and constructive. Ask clarifying questions that guide the candidate to showcase their knowledge.`;
 
-    const languageInstruction = language === 'hinglish'
-      ? `CRITICAL LANGUAGE INSTRUCTION (100% MANDATORY):
+      const languageInstruction = language === 'hinglish'
+        ? `CRITICAL LANGUAGE INSTRUCTION (100% MANDATORY):
 You MUST formulate every single "nextQuestion", "feedbackToPreviousAnswer", and "tip" strictly in conversational Roman Hinglish (Hindi written in English script, naturally mixed with English technical terms).
 Example Hinglish Question Formats:
 - "Aapka topic '${topicName}' bohot interesting hai. In short, aapka main objective kya hai?"
 - "Aapne is specific concept ko kis prospective se samjha hai?"
 - "Is methodology ko use karne ka main reason kya tha, aur real-world me yeh kaise kaam karega?"
 CRITICAL DIRECTIVE: Under NO circumstances should you output pure English for nextQuestion or feedback when Hinglish is selected. You MUST write in natural, friendly Roman Hinglish!`
-      : `CRITICAL LANGUAGE INSTRUCTION: Generate all nextQuestions, feedbackToPreviousAnswer, and tips in clear, natural English.`;
-    const baseAdminPrompt = await getDynamicPrompt('viva_voce', 'You are an expert Viva university examiner conducting an official defense session for the candidate');
+        : `CRITICAL LANGUAGE INSTRUCTION: Generate all nextQuestions, feedbackToPreviousAnswer, and tips in clear, natural English.`;
+      const baseAdminPrompt = await getDynamicPrompt('viva_voce', 'You are an expert Viva university examiner conducting an official defense session for the candidate');
 
-    const systemPrompt = `
+      const systemPrompt = `
       ${baseAdminPrompt} on topic: "${topicName}".
 
       ${languageInstruction}
@@ -322,70 +322,70 @@ CRITICAL DIRECTIVE: Under NO circumstances should you output pure English for ne
       }
     `;
 
-    // Defensive Input Truncation: Prevent token exhaustion & cost inflation attacks
-    const sanitizedAnswer = typeof currentAnswer === 'string' ? currentAnswer.slice(0, 2000).trim() : '';
+      // Defensive Input Truncation: Prevent token exhaustion & cost inflation attacks
+      const sanitizedAnswer = typeof currentAnswer === 'string' ? currentAnswer.slice(0, 2000).trim() : '';
 
-    let userPrompt = '';
-    if (currentQuestionIndex === 1) {
-      userPrompt = `Initialize Turn 1 of the mock job interview session for role: "${topicName.slice(0, 200)}".
+      let userPrompt = '';
+      if (currentQuestionIndex === 1) {
+        userPrompt = `Initialize Turn 1 of the mock job interview session for role: "${topicName.slice(0, 200)}".
 Candidate is ready to begin. Greet them warmly and ask them to introduce themselves, state their degree/educational background, primary programming languages/tools, and key projects. DO NOT evaluate any answer yet.`;
-    } else {
-      userPrompt = `Continue the Viva Voce defense session for topic: "${topicName.slice(0, 200)}". (Turn ${currentQuestionIndex})`;
-      if (chatHistory && Array.isArray(chatHistory) && chatHistory.length > 0) {
-        const recentHistory = chatHistory.slice(-8);
-        const condensedHistory = recentHistory
-          .map((h: any) => {
-            if (h.role === 'examiner' && h.question) return `Host Question: ${String(h.question).slice(0, 400)}`;
-            if (h.role === 'candidate' && h.text) return `Candidate Answer: ${String(h.text).slice(0, 1000)}`;
-            if (h.question && h.question.startsWith('Provide Context:')) return String(h.question).slice(0, 1000);
-            return null;
-          })
-          .filter(Boolean)
-          .join('\n');
-        userPrompt += `\n\nViva History Summary:\n${condensedHistory}`;
-      }
-      if (sanitizedAnswer) {
-        userPrompt += `\n\nLatest Candidate Answer: ${sanitizedAnswer}`;
-      }
-    }
-
-    const aiTextResponse = await generateAIContent({
-      systemPrompt,
-      userPrompt,
-    });
-
-    const cleanJsonString = aiTextResponse.replace(/```json|```/g, '').trim();
-    let parsedResponse: any;
-    try {
-      parsedResponse = JSON.parse(cleanJsonString);
-    } catch (e) {
-      const jsonMatch = cleanJsonString.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        parsedResponse = JSON.parse(jsonMatch[0]);
       } else {
-        throw new Error('Failed to parse AI JSON response: ' + aiTextResponse);
+        userPrompt = `Continue the Viva Voce defense session for topic: "${topicName.slice(0, 200)}". (Turn ${currentQuestionIndex})`;
+        if (chatHistory && Array.isArray(chatHistory) && chatHistory.length > 0) {
+          const recentHistory = chatHistory.slice(-8);
+          const condensedHistory = recentHistory
+            .map((h: any) => {
+              if (h.role === 'examiner' && h.question) return `Host Question: ${String(h.question).slice(0, 400)}`;
+              if (h.role === 'candidate' && h.text) return `Candidate Answer: ${String(h.text).slice(0, 1000)}`;
+              if (h.question && h.question.startsWith('Provide Context:')) return String(h.question).slice(0, 1000);
+              return null;
+            })
+            .filter(Boolean)
+            .join('\n');
+          userPrompt += `\n\nViva History Summary:\n${condensedHistory}`;
+        }
+        if (sanitizedAnswer) {
+          userPrompt += `\n\nLatest Candidate Answer: ${sanitizedAnswer}`;
+        }
       }
-    }
 
-    // Defensive Output Clamping: Ensure all score fields are safely bounded numbers (15-98)
-    if (parsedResponse && typeof parsedResponse === 'object') {
-      if (parsedResponse.scores && typeof parsedResponse.scores === 'object') {
-        for (const key of Object.keys(parsedResponse.scores)) {
-          const rawVal = Number(parsedResponse.scores[key]);
-          if (!isNaN(rawVal)) {
-            parsedResponse.scores[key] = Math.min(98, Math.max(15, Math.round(rawVal)));
+      const aiTextResponse = await generateAIContent({
+        systemPrompt,
+        userPrompt,
+      });
+
+      const cleanJsonString = aiTextResponse.replace(/```json|```/g, '').trim();
+      let parsedResponse: any;
+      try {
+        parsedResponse = JSON.parse(cleanJsonString);
+      } catch (e) {
+        const jsonMatch = cleanJsonString.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          parsedResponse = JSON.parse(jsonMatch[0]);
+        } else {
+          throw new Error('Failed to parse AI JSON response: ' + aiTextResponse);
+        }
+      }
+
+      // Defensive Output Clamping: Ensure all score fields are safely bounded numbers (15-98)
+      if (parsedResponse && typeof parsedResponse === 'object') {
+        if (parsedResponse.scores && typeof parsedResponse.scores === 'object') {
+          for (const key of Object.keys(parsedResponse.scores)) {
+            const rawVal = Number(parsedResponse.scores[key]);
+            if (!isNaN(rawVal)) {
+              parsedResponse.scores[key] = Math.min(98, Math.max(15, Math.round(rawVal)));
+            }
           }
         }
       }
-    }
 
-    const responseData = { status: 'success', data: parsedResponse, viva: parsedResponse };
+      const responseData = { status: 'success', data: parsedResponse, viva: parsedResponse };
 
-    try {
-      await setCache(`cache:${idempotencyKey}`, responseData, 86400);
-    } catch(e) {}
+      try {
+        await setCache(`cache:${idempotencyKey}`, responseData, 86400);
+      } catch (e) { }
 
-    return NextResponse.json(responseData);
+      return NextResponse.json(responseData);
 
     } finally {
       if (idempotencyKey) {

@@ -6,7 +6,7 @@ import { supabase } from '../../../lib/supabaseClient';
 import { GUEST_COOKIE_NAME, attachGuestCookie, resolveOrCreateGuest } from '../../../lib/guestAuth';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 600; // 10-minute maximum processing deadline
+export const maxDuration = 300; // Vercel max serverless execution limit
 
 export async function POST(request: NextRequest) {
   let idempotencyKey = '';
@@ -61,9 +61,9 @@ export async function POST(request: NextRequest) {
     const hashString = `${wpm}|${totalFillers}|${situation}|${reqLanguage}|${timedTranscript}|${promptVersion}`;
     const fileHash = crypto.createHash('sha256').update(hashString).digest('hex');
     idempotencyKey = `speech-analyzer-deep:${callerId}:${fileHash}`;
-    
+
     const { acquireLock, releaseLock, checkCache, setCache } = await import('../../../lib/idempotency');
-    
+
     // 1. Read-only fast cache check
     const fastCache = await checkCache<any>(`cache:${idempotencyKey}`);
     if (fastCache) {
@@ -89,11 +89,11 @@ export async function POST(request: NextRequest) {
       }
 
       const numWpm = Number(wpm) || 0;
-    const numFillers = Number(totalFillers) || 0;
-    
-    const baseAdminPrompt = await getDynamicPrompt('speech_coach', 'You are an accredited Senior Speech & Communication Evaluator and IELTS/CEFR Speaking Assessor.');
+      const numFillers = Number(totalFillers) || 0;
 
-    const tonePrompt = `
+      const baseAdminPrompt = await getDynamicPrompt('speech_coach', 'You are an accredited Senior Speech & Communication Evaluator and IELTS/CEFR Speaking Assessor.');
+
+      const tonePrompt = `
       ${baseAdminPrompt}
       You analyze real speech data and provide transparent, mathematically anchored feedback.
 
@@ -148,53 +148,53 @@ export async function POST(request: NextRequest) {
       }
     `;
 
-    // Defensive Input Truncation: Limit transcript length to 15,000 characters (~30 min of speech)
-    const sanitizedTranscript = typeof timedTranscript === 'string' 
-      ? timedTranscript.slice(0, 15000) 
-      : String(timedTranscript).slice(0, 15000);
+      // Defensive Input Truncation: Limit transcript length to 15,000 characters (~30 min of speech)
+      const sanitizedTranscript = typeof timedTranscript === 'string'
+        ? timedTranscript.slice(0, 15000)
+        : String(timedTranscript).slice(0, 15000);
 
-    // 4-Stage AI Fallback Waterfall (Cerebras -> Groq -> Gemini -> OpenRouter)
-    const toneText = await generateAIContent({
-      systemPrompt: tonePrompt,
-      userPrompt: `Timed Transcript:\n${sanitizedTranscript}`
-    });
+      // 4-Stage AI Fallback Waterfall (Cerebras -> Groq -> Gemini -> OpenRouter)
+      const toneText = await generateAIContent({
+        systemPrompt: tonePrompt,
+        userPrompt: `Timed Transcript:\n${sanitizedTranscript}`
+      });
 
-    const jsonMatch = toneText.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      throw new Error("No JSON object found in AI response");
-    }
-    const toneAnalysis = JSON.parse(jsonMatch[0]);
-
-    // Defensive Output Clamping: Ensure toneScore is strictly bounded between 15 and 98
-    if (toneAnalysis && typeof toneAnalysis === 'object' && toneAnalysis.toneScore !== undefined) {
-      const rawScore = Number(toneAnalysis.toneScore);
-      if (!isNaN(rawScore)) {
-        toneAnalysis.toneScore = Math.min(98, Math.max(15, Math.round(rawScore)));
+      const jsonMatch = toneText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        throw new Error("No JSON object found in AI response");
       }
-    }
+      const toneAnalysis = JSON.parse(jsonMatch[0]);
 
-    const responseData = {
-      status: "success",
-      tone: toneAnalysis
-    };
-    
-    try {
-      await setCache(`cache:${idempotencyKey}`, responseData, 86400);
-    } catch(e) {}
+      // Defensive Output Clamping: Ensure toneScore is strictly bounded between 15 and 98
+      if (toneAnalysis && typeof toneAnalysis === 'object' && toneAnalysis.toneScore !== undefined) {
+        const rawScore = Number(toneAnalysis.toneScore);
+        if (!isNaN(rawScore)) {
+          toneAnalysis.toneScore = Math.min(98, Math.max(15, Math.round(rawScore)));
+        }
+      }
 
-    const finalRes = NextResponse.json(responseData);
-    if (newGuestToken) attachGuestCookie(finalRes, newGuestToken);
-    return finalRes;
-    
+      const responseData = {
+        status: "success",
+        tone: toneAnalysis
+      };
+
+      try {
+        await setCache(`cache:${idempotencyKey}`, responseData, 86400);
+      } catch (e) { }
+
+      const finalRes = NextResponse.json(responseData);
+      if (newGuestToken) attachGuestCookie(finalRes, newGuestToken);
+      return finalRes;
+
     } finally {
       await releaseLock(idempotencyKey);
     }
 
   } catch (error: any) {
     console.error("Deep Tone Analysis Error:", error);
-    return NextResponse.json({ 
-      error: "Tone analysis failed", 
-      details: error.message 
+    return NextResponse.json({
+      error: "Tone analysis failed",
+      details: error.message
     }, { status: 500 });
   }
 }
