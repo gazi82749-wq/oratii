@@ -50,9 +50,9 @@ export async function middleware(req: NextRequest) {
     if (isAiRoute) {
       // Use standard header for IP extraction in Vercel
       const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || '127.0.0.1';
-      
+
       const { allowed } = await checkRateLimit(ip, AI_RATE_LIMIT);
-      
+
       if (!allowed) {
         return new NextResponse(
           JSON.stringify({ error: "Too many requests. Please wait 10 minutes before trying again." }),

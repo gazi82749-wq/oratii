@@ -57,19 +57,22 @@ async function syncUserStats() {
   try {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) return;
-    
+
+
     // We only update stats if user is logged in
     const xp = getXP();
     const streak = getStreak();
     const level = getLevel();
-    
+
+
     // Fetch current highest streak first
     const { data: currentStats } = await supabase
       .from('user_stats')
       .select('highest_streak')
       .eq('user_id', session.user.id)
       .single();
-      
+
+
     const highestStreak = currentStats?.highest_streak || 0;
     const newHighest = Math.max(highestStreak, streak);
 
@@ -89,6 +92,8 @@ async function syncSession(type: string, score: number, sessionData: any = null)
   if (typeof window === 'undefined') return;
   try {
     const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return;
+
     if (!session) {
       // Guest learner: persist via secure HTTP-only guest cookie endpoint
       await fetch('/api/guest/sessions', {
@@ -99,10 +104,10 @@ async function syncSession(type: string, score: number, sessionData: any = null)
           score: score || 0,
           sessionData,
         }),
-      }).catch(() => {});
+      }).catch(() => { });
       return;
     }
-    
+
     await supabase.from('sessions').insert({
       user_id: session.user.id,
       session_type: type,
@@ -151,10 +156,12 @@ export function saveSession(type: string, data: Record<string, any>) {
   // Keep maximum 100 recent sessions within retention window
   if (sessions.length > 100) sessions.length = 100;
   setJSON(KEYS.SESSIONS, sessions);
-  
+
+
   // Sync to Supabase in background with full session data payload
   syncSession(type, data.scores?.overall || 0, session);
-  
+
+
   return session;
 }
 
@@ -162,6 +169,7 @@ export async function fetchCloudHistory(type: string | null = null) {
   if (typeof window === 'undefined') return null;
   try {
     const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return null;
     if (!session) {
       const guestRes = await fetch('/api/guest/sessions', { cache: 'no-store' });
       if (!guestRes.ok) return null;

@@ -37,7 +37,7 @@ export default function SidebarLayout({ children }) {
         window.matchMedia('(display-mode: window-controls-overlay)').matches ||
         (window.navigator as any).standalone === true ||
         document.referrer.includes('android-app://');
-      
+
       if (!installed && 'getInstalledRelatedApps' in navigator) {
         try {
           const relatedApps = await (navigator as any).getInstalledRelatedApps();
@@ -64,7 +64,7 @@ export default function SidebarLayout({ children }) {
           ({ data }) => {
             if (data?.role) setUserRole(data.role);
           },
-          () => {}
+          () => { }
         );
       } else {
         setUserRole(null);
@@ -81,7 +81,7 @@ export default function SidebarLayout({ children }) {
           ({ data }) => {
             if (data?.role) setUserRole(data.role);
           },
-          () => {}
+          () => { }
         );
       } else {
         setUserRole(null);
@@ -120,11 +120,11 @@ export default function SidebarLayout({ children }) {
     { href: '/', label: 'Home', icon: <Home size={17} /> },
     { href: '/speech-coach', label: 'Drills', icon: <Mic size={17} /> },
     { href: '/interview', label: 'Placement', icon: <Briefcase size={17} /> },
-    { 
-      href: '/trainer', 
-      label: 'Trainer Hub', 
+    {
+      href: '/trainer',
+      label: 'Trainer Hub',
       icon: <GraduationCap size={17} />,
-      isTrainer: true 
+      isTrainer: true
     },
     { href: '/dashboard', label: 'Account', icon: <User size={17} /> },
   ];
@@ -186,14 +186,14 @@ export default function SidebarLayout({ children }) {
           <div className="flex items-center group shrink-0 cursor-default">
             <Logo className="text-slate-900 text-2xl" />
           </div>
-          
+
           {/* Desktop Nav */}
           <div className="hidden md:flex items-center gap-6 lg:gap-8 ml-6 lg:ml-8 mr-auto">
             <Link href="/" className={navLinkClass('/')}>Home</Link>
-            
+
             {/* Products Dropdown */}
             <div className="relative dropdown-container">
-              <button 
+              <button
                 onClick={() => setActiveDropdown(activeDropdown === 'products' ? null : 'products')}
                 aria-expanded={activeDropdown === 'products'}
                 className="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors flex items-center gap-1 focus-visible:ring-2 focus-visible:ring-slate-900 rounded outline-none"
@@ -205,9 +205,9 @@ export default function SidebarLayout({ children }) {
                   if (item.type === 'divider') return <div key={i} className="h-px bg-slate-100 my-1.5 mx-2"></div>;
                   const itemAny = item as any;
                   return (
-                    <Link 
-                      key={i} 
-                      href={item.href || '#'} 
+                    <Link
+                      key={i}
+                      href={item.href || '#'}
                       rel={itemAny.isTrainer ? "nofollow" : undefined}
                       onClick={(e) => {
                         if (itemAny.isComingSoon) {
@@ -219,7 +219,7 @@ export default function SidebarLayout({ children }) {
                         } else {
                           setActiveDropdown(null);
                         }
-                      }} 
+                      }}
                       className={`px-4 py-2.5 text-sm ${item.fontWeight} text-slate-700 transition-all rounded-xl flex items-center justify-between ${pathname === item.href ? 'bg-indigo-50/80 text-indigo-950 font-bold' : ''} ${itemAny.isComingSoon ? 'opacity-50 blur-[0.5px] cursor-not-allowed pointer-events-none select-none hover:bg-transparent' : 'hover:bg-slate-50 hover:text-slate-950'}`}
                     >
                       <span className="flex items-center gap-2">{item.label}</span>
@@ -232,7 +232,7 @@ export default function SidebarLayout({ children }) {
 
             {/* Support Dropdown */}
             <div className="relative dropdown-container">
-              <button 
+              <button
                 onClick={() => setActiveDropdown(activeDropdown === 'support' ? null : 'support')}
                 aria-expanded={activeDropdown === 'support'}
                 className="text-sm font-medium text-slate-500 hover:text-slate-900 transition-colors flex items-center gap-1 focus-visible:ring-2 focus-visible:ring-slate-900 rounded outline-none"
@@ -274,11 +274,10 @@ export default function SidebarLayout({ children }) {
                   href="/dashboard"
                   rel="nofollow"
                   title="Dashboard & Profile"
-                  className={`p-2.5 border rounded-2xl transition-all flex items-center justify-center shrink-0 active:scale-95 ${
-                    pathname === '/dashboard'
-                      ? 'bg-[#0F1426] border-[#0F1426] text-amber-400 shadow-sm'
-                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-                  }`}
+                  className={`p-2.5 border rounded-2xl transition-all flex items-center justify-center shrink-0 active:scale-95 ${pathname === '/dashboard'
+                    ? 'bg-[#0F1426] border-[#0F1426] text-amber-400 shadow-sm'
+                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                    }`}
                 >
                   <User size={18} />
                 </Link>
@@ -293,9 +292,9 @@ export default function SidebarLayout({ children }) {
                 </Link>
               </div>
             )}
-            
+
             {/* Mobile Menu Toggle */}
-            <button 
+            <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="md:hidden flex flex-col justify-center items-center w-10 h-10 border border-indigo-200 rounded-lg bg-white z-50 relative transition-transform"
               aria-label="Toggle menu"
@@ -309,7 +308,7 @@ export default function SidebarLayout({ children }) {
 
         {/* Mobile Menu Backdrop */}
         {mobileMenuOpen && (
-          <div 
+          <div
             className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-40 md:hidden"
             onClick={() => setMobileMenuOpen(false)}
           />
@@ -325,8 +324,8 @@ export default function SidebarLayout({ children }) {
             </div>
 
             <Link href="/" className="text-left text-base font-bold text-slate-900 px-4 py-3 min-h-[48px] flex items-center rounded-xl bg-indigo-50/80 hover:bg-indigo-100/80 active:scale-[0.99] transition-all">Home</Link>
-            
-            
+
+
 
             {/* Auth-aware: show Dashboard & Profile in mobile if logged in */}
             {!authLoading && user && (
@@ -334,15 +333,15 @@ export default function SidebarLayout({ children }) {
                 <User size={18} className="text-[#1B2140]" /> Dashboard & Account
               </Link>
             )}
-            
+
             <div className="flex flex-col gap-1.5 pt-3 border-t border-indigo-100">
               <span className="text-[11px] font-extrabold text-slate-400 uppercase tracking-widest px-2 mb-1">Products</span>
               {productItems.filter(item => !item.type).map((item, i) => {
                 const itemAny = item as any;
                 return (
-                  <Link 
-                    key={i} 
-                    href={item.href || '#'} 
+                  <Link
+                    key={i}
+                    href={item.href || '#'}
                     onClick={(e) => {
                       if (itemAny.isComingSoon) {
                         e.preventDefault();
@@ -386,11 +385,10 @@ export default function SidebarLayout({ children }) {
       <main
         id="main-content"
         key={pathname}
-        className={`flex-1 w-full relative z-10 page-enter flex flex-col ${
-          isHomePage || ['/pricing', '/about', '/support', '/feedback', '/refund-policy', '/privacy', '/terms', '/security', '/challenge', '/trainer', '/reports', '/dashboard', '/dashboard/billing'].includes(pathname)
-            ? 'pb-0'
-            : 'max-w-7xl mx-auto px-4 sm:px-6 py-3 sm:py-4 md:py-5 pb-24 md:pb-6'
-        }`}
+        className={`flex-1 w-full relative z-10 page-enter flex flex-col ${isHomePage || ['/pricing', '/about', '/support', '/feedback', '/refund-policy', '/privacy', '/terms', '/security', '/challenge', '/trainer', '/reports', '/dashboard', '/dashboard/billing'].includes(pathname)
+          ? 'pb-0'
+          : 'max-w-7xl mx-auto px-4 sm:px-6 py-3 sm:py-4 md:py-5 pb-24 md:pb-6'
+          }`}
       >
         {children}
       </main>
@@ -414,15 +412,13 @@ export default function SidebarLayout({ children }) {
                   handleTrainerLinkClick(e);
                 }
               }}
-              className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1 px-0.5 rounded-xl transition-all duration-200 active-touch-scale text-center select-none ${
-                isActive 
-                  ? 'text-[#1B2140]' 
-                  : 'text-slate-500 hover:text-slate-900'
-              } ${itemAny.isComingSoon ? 'opacity-50 blur-[0.5px] cursor-not-allowed pointer-events-none' : ''}`}
+              className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1 px-0.5 rounded-xl transition-all duration-200 active-touch-scale text-center select-none ${isActive
+                ? 'text-[#1B2140]'
+                : 'text-slate-500 hover:text-slate-900'
+                } ${itemAny.isComingSoon ? 'opacity-50 blur-[0.5px] cursor-not-allowed pointer-events-none' : ''}`}
             >
-              <div className={`relative flex items-center justify-center w-8 h-8 rounded-xl transition-all ${
-                isActive ? 'bg-[#1B2140] text-white shadow-sm ring-2 ring-[#F2A93B]/40' : 'text-slate-600 hover:bg-slate-100/60'
-              }`}>
+              <div className={`relative flex items-center justify-center w-8 h-8 rounded-xl transition-all ${isActive ? 'bg-[#1B2140] text-white shadow-sm ring-2 ring-[#F2A93B]/40' : 'text-slate-600 hover:bg-slate-100/60'
+                }`}>
                 {item.icon}
                 {itemAny.isComingSoon ? (
                   <span className="absolute -top-1 -right-1.5 text-[8px] font-extrabold uppercase tracking-tighter bg-slate-200 text-slate-500 px-1 py-0.2 rounded border border-slate-300">Soon</span>
